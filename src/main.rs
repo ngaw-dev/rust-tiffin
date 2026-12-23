@@ -13,6 +13,16 @@ fn main() {
         println!("Menu item {}", item);
         println!("Price ${:.2} x {}", price as f32 / 100.0, quantity);
         println!("Including GST ${:.2}", total);
+
+        let discount = match total {
+            10.00..19.99 => 10,
+            20.00..59.99 => 20,
+            _ => 0, // no discount
+        };
+        if discount > 0 {
+            total -= total * discount as f32 / 100.0;
+            println!("After discount including GST ${:.2}", total);
+        }
     } else {
         println!("Store is closed for today");
     }
