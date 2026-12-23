@@ -1,5 +1,5 @@
 use rand::prelude::*;
-use std::io;
+use std::fmt::{self, Display, Formatter};
 
 struct MenuItem {
     title: String,
@@ -51,22 +51,82 @@ impl Order<'_> {
             }
             OrderStatus::Delivered => String::from("Delivered"),
             OrderStatus::ReadyForPickup => String::from("Ready for pickup"),
+            OrderStatus::PickupDone => String::from("Pickup done"),
             OrderStatus::Cancelled { ref reason } => format!("Returned: {reason}"),
         }
     }
+
+    fn next_stage(&mut self, next: OrderStatus) -> Result<(), OrderError> {
+        match (&self.status, &next) {
+            (OrderStatus::Received, OrderStatus::OutForDelivery { .. }) => {}
+            (OrderStatus::OutForDelivery { .. }, OrderStatus::Delivered) => {}
+            (OrderStatus::ReadyForPickup, OrderStatus::PickupDone) => {}
+            (OrderStatus::Received, OrderStatus::Delivered) => {}
+            (OrderStatus::Received, OrderStatus::Cancelled { .. }) => {}
+            (OrderStatus::OutForDelivery { .. }, OrderStatus::Cancelled { .. }) => {}
+            (OrderStatus::ReadyForPickup, OrderStatus::Cancelled { .. }) => {}
+            _ => {
+                return Err(OrderError::WrongTransition {
+                    from: self.status.clone(),
+                    to: next,
+                });
+            }
+        }
+        self.status = next;
+        Ok(())
+    }
+
+    fn parse_quantity(&self) -> Result<(), OrderError> {
+        if self.quantity <= 0 {
+            return Err(OrderError::ZeroQuantity);
+        }
+
+        if self.quantity > 10 {
+            return Err(OrderError::MaxQuantity {
+                qty: (self.quantity),
+            });
+        }
+
+        Ok(())
+    }
 }
 
+#[derive(Debug, Clone)]
 enum OrderStatus {
     Received,
     Preparing,
     OutForDelivery { driver: u8 },
     Delivered,
     ReadyForPickup,
+    PickupDone,
     Cancelled { reason: String },
 }
 
+#[derive(Debug)]
+enum OrderError {
+    ZeroQuantity,
+    MaxQuantity { qty: u8 },
+    WrongTransition { from: OrderStatus, to: OrderStatus },
+}
+
+impl Display for OrderError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            OrderError::ZeroQuantity => write!(f, "⚠️ Min 1 quantity required"),
+            OrderError::MaxQuantity { qty } => {
+                write!(f, "⚠️ Max allowed 10, input value {}", qty)
+            }
+            OrderError::WrongTransition { from, to } => {
+                write!(f, "ERR ⛔: Cannot move from {:?} to {:?}", from, to)
+            }
+        }
+    }
+}
+
 fn main() {
-    let store_open: bool = false;
+    let mut rng = rand::rng(); // thread-local RNG in modern rand (0.9+/0.10+)
+
+    let store_open: bool = true;
 
     let item = MenuItem {
         title: String::from("Butter chicken"),
@@ -77,54 +137,55 @@ fn main() {
         panic!("** Store is closed for today **");
     }
 
-    println!("Menu item {}", item.title);
-
-    let quantity: u8 = loop {
-        println!("Quantity: ");
-        let mut value = String::new();
-        io::stdin()
-            .read_line(&mut value)
-            .expect("Could not read input value");
-        match value.trim().parse() {
-            Ok(n) => break n,
-            Err(_) => println!("Please enter whole number"),
+    let mut order = loop {
+        let rand = rng.random_range(0..20);
+        let temp = Order {
+            item: &item,
+            quantity: rand,
+            status: OrderStatus::Received,
+        };
+        match temp.parse_quantity() {
+            Ok(()) => break temp,
+            Err(e) => println!("{e}")
         }
     };
 
-    let mut order = Order {
-        item: &item,
-        quantity: quantity,
-        status: OrderStatus::Received,
-    };
-
-    println!("Price ${:.2} x {}", item.price(), quantity);
+    println!("Menu item {}", item.title);
+    println!("Price ${:.2} x {}", item.price(), order.quantity);
     println!("Including GST ${:.2}", order.total());
-
     println!(
         "After discount including GST ${:.2}",
         order.discounted_total()
     );
 
     println!("Current status {}", order.status());
-    println!("-----");
-    println!("Moving to next random stage");
-    println!("-----");
 
-    let mut rng = rand::rng(); // thread-local RNG in modern rand (0.9+/0.10+)
-    match rng.random_range(1..=4) {
-        1 => order.status = OrderStatus::Delivered,
-        2 => order.status = OrderStatus::ReadyForPickup,
-        3 => {
-            order.status = OrderStatus::OutForDelivery {
+    for count in 1..=5 {
+        let next_phase = match rng.random_range(1..=7) {
+            1 => OrderStatus::Delivered,
+            2 => OrderStatus::ReadyForPickup,
+            3 => OrderStatus::OutForDelivery {
                 driver: rng.random_range(1..=10),
-            }
-        }
-        4 => {
-            order.status = OrderStatus::Cancelled {
+            },
+            4 => OrderStatus::Cancelled {
                 reason: String::from("Not at home"),
+            },
+            5 => OrderStatus::PickupDone,
+            6 => OrderStatus::Preparing,
+            7 => OrderStatus::Received,
+            _ => unreachable!("This won't be reached but match neds it"),
+        };
+
+        println!("-----");
+        println!("Moving to next random stage {}", count);
+        match order.next_stage(next_phase) {
+            Ok(()) => {
+                println!("✅ {}", order.status());
+            }
+            Err(e) => {
+                println!("{e}")
             }
         }
-        _ => unreachable!("This won't be reached but match neds it"),
     }
 
     if let OrderStatus::Cancelled { reason } = &order.status {
