@@ -2,7 +2,7 @@ use rand::prelude::*;
 
 use crate::{Order, OrderStatus, menu::MenuItem};
 
-fn mock_order(menu_items: MenuItem) -> Order {
+pub fn mock_order(menu_items: &[MenuItem]) -> Order<'_> {
     let mut rng = rand::rng();
 
     loop {
@@ -19,7 +19,7 @@ fn mock_order(menu_items: MenuItem) -> Order {
     }
 }
 
-fn mock_next_phase() {
+pub fn mock_next_phase() -> OrderStatus {
     let mut rng = rand::rng();
 
     match rng.random_range(1..=7) {
@@ -35,5 +35,5 @@ fn mock_next_phase() {
         6 => OrderStatus::Preparing,
         7 => OrderStatus::Received,
         _ => unreachable!("This won't be reached but match neds it"),
-    };
+    }
 }

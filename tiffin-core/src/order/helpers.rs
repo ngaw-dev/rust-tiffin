@@ -1,6 +1,6 @@
 use crate::order::order::Order;
 
-fn order_display(order: Order) {
+pub fn order_display(order: &Order) {
     println!("Menu item {}", order.item.title);
     println!("Price ${:.2} x {}", order.item.price(), order.quantity);
     println!("Including GST ${:.2}", order.total());

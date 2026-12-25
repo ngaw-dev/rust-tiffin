@@ -74,11 +74,15 @@ name = "tiffin-cli"
 version = "0.1.0"
 dependencies = [
  "rand",
+ "tiffin-core",
 ]
 
 [[package]]
 name = "tiffin-core"
 version = "0.1.0"
+dependencies = [
+ "rand",
+]
 
 [[package]]
 name = "tiffin-server"
