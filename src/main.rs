@@ -1,6 +1,10 @@
 use rand::prelude::*;
-use std::fmt::{self, Display, Formatter};
+use std::{
+    collections::{BTreeMap, HashMap},
+    fmt::{self, Display, Formatter},
+};
 
+#[derive(Debug)]
 struct MenuItem {
     title: String,
     price: u16,
@@ -13,6 +17,7 @@ impl MenuItem {
     }
 }
 
+#[derive(Debug, Clone)]
 struct Order<'a> {
     item: &'a MenuItem,
     quantity: u8,
@@ -128,69 +133,111 @@ fn main() {
 
     let store_open: bool = true;
 
-    let item = MenuItem {
-        title: String::from("Butter chicken"),
-        price: 1800,
-    };
-
     if !store_open {
         panic!("** Store is closed for today **");
     }
 
-    let mut order = loop {
-        let rand = rng.random_range(0..20);
-        let temp = Order {
-            item: &item,
-            quantity: rand,
-            status: OrderStatus::Received,
-        };
-        match temp.parse_quantity() {
-            Ok(()) => break temp,
-            Err(e) => println!("{e}")
-        }
-    };
+    let menu_items = vec![
+        MenuItem {
+            title: String::from("Butter chicken"),
+            price: 1800,
+        },
+        MenuItem {
+            title: String::from("Paneer butter masala"),
+            price: 1500,
+        },
+        MenuItem {
+            title: String::from("Lamb curry"),
+            price: 2100,
+        },
+    ];
 
-    println!("Menu item {}", item.title);
-    println!("Price ${:.2} x {}", item.price(), order.quantity);
-    println!("Including GST ${:.2}", order.total());
-    println!(
-        "After discount including GST ${:.2}",
-        order.discounted_total()
-    );
+    let mut orders = Vec::new();
 
-    println!("Current status {}", order.status());
-
-    for count in 1..=5 {
-        let next_phase = match rng.random_range(1..=7) {
-            1 => OrderStatus::Delivered,
-            2 => OrderStatus::ReadyForPickup,
-            3 => OrderStatus::OutForDelivery {
-                driver: rng.random_range(1..=10),
-            },
-            4 => OrderStatus::Cancelled {
-                reason: String::from("Not at home"),
-            },
-            5 => OrderStatus::PickupDone,
-            6 => OrderStatus::Preparing,
-            7 => OrderStatus::Received,
-            _ => unreachable!("This won't be reached but match neds it"),
-        };
-
-        println!("-----");
-        println!("Moving to next random stage {}", count);
-        match order.next_stage(next_phase) {
-            Ok(()) => {
-                println!("✅ {}", order.status());
+    for _ in 1..rng.random_range(2..10) {
+        let order = loop {
+            let rand = rng.random_range(0..20);
+            let temp = Order {
+                item: &menu_items[rng.random_range(0..menu_items.len())],
+                quantity: rand,
+                status: OrderStatus::Received,
+            };
+            match temp.parse_quantity() {
+                Ok(()) => break temp,
+                Err(e) => println!("{e}"),
             }
-            Err(e) => {
-                println!("{e}")
-            }
-        }
+        };
+        orders.push(order);
     }
 
-    if let OrderStatus::Cancelled { reason } = &order.status {
-        println!("Oh no parcel returned {}", reason)
-    } else {
-        println!("Order status update: {}", order.status());
+    // To preserve the sequence of order progression
+    let mut order_progress = BTreeMap::new();
+
+    for (id, order) in orders.iter_mut().enumerate() {
+        println!("Menu item {}", order.item.title);
+        println!("Price ${:.2} x {}", order.item.price(), order.quantity);
+        println!("Including GST ${:.2}", order.total());
+        println!(
+            "After discount including GST ${:.2}",
+            order.discounted_total()
+        );
+
+        println!("Current status {}", order.status());
+
+        for count in 1..=5 {
+            let next_phase = match rng.random_range(1..=7) {
+                1 => OrderStatus::Delivered,
+                2 => OrderStatus::ReadyForPickup,
+                3 => OrderStatus::OutForDelivery {
+                    driver: rng.random_range(1..=10),
+                },
+                4 => OrderStatus::Cancelled {
+                    reason: String::from("Not at home"),
+                },
+                5 => OrderStatus::PickupDone,
+                6 => OrderStatus::Preparing,
+                7 => OrderStatus::Received,
+                _ => unreachable!("This won't be reached but match neds it"),
+            };
+
+            println!("-----");
+            println!("Moving to next random stage {}", count);
+            match order.next_stage(next_phase) {
+                Ok(()) => {
+                    println!("✅ {}", order.status());
+                }
+                Err(e) => {
+                    println!("{e}")
+                }
+            }
+        }
+
+        if let OrderStatus::Cancelled { reason } = &order.status {
+            println!("Oh no parcel returned {}", reason)
+        } else {
+            println!("Order status update: {}", order.status());
+        }
+
+        order_progress.insert(id + 1, order.clone());
+    }
+
+    let mut group = HashMap::new();
+    for order in &orders {
+        *group.entry(&order.item.title).or_insert(0) += 1;
+    }
+    println!("{group:?}");
+
+    for (item, val) in group {
+        let total: f32 = orders
+            .iter()
+            .filter(|order| order.item.title == item.as_str())
+            .map(|order| order.discounted_total())
+            .sum();
+
+        println!("Order total for {} is ${:.2}", item, total);
+    }
+
+    for line in order_progress {
+        println!("{:?}", line);
     }
 }
