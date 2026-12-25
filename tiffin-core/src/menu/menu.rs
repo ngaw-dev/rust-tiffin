@@ -6,7 +6,6 @@ pub struct MenuItem {
 
 impl MenuItem {
     pub fn price(&self) -> f32 {
-        let price_in_cents: f32 = (self.price / 100) as f32;
-        price_in_cents + ((self.price % 100) as f32)
+        self.price as f32 / 100.0
     }
 }

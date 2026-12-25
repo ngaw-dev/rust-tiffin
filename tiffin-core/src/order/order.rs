@@ -1,5 +1,5 @@
-use std::fmt::{self, Display, Formatter};
 use crate::menu::MenuItem;
+use std::fmt::{self, Display, Formatter};
 
 #[derive(Debug, Clone)]
 pub struct Order<'a> {
@@ -16,7 +16,7 @@ impl Order<'_> {
         total * self.quantity as f32
     }
 
-    fn discount(&self) -> u8 {
+    pub fn discount(&self) -> u8 {
         let total = self.item.price * self.quantity as u16;
         match total {
             0..=2000 => 10,
@@ -89,7 +89,7 @@ impl Order<'_> {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OrderStatus {
     ReceivedDelivery,
     ReceivedPickup,
@@ -102,7 +102,7 @@ pub enum OrderStatus {
     Cancelled { reason: String },
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum OrderError {
     ZeroQuantity,
     MaxQuantity { qty: u8 },
