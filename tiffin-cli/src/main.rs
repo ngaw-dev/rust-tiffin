@@ -62,9 +62,9 @@ fn main() {
         };
 
         let status = if fulfillment == 1 {
-            OrderStatus::Received
+            OrderStatus::ReceivedDelivery
         } else {
-            OrderStatus::ReadyForPickup
+            OrderStatus::ReceivedPickup
         };
 
         let order = Order {
@@ -92,4 +92,14 @@ fn main() {
 
         println!("Order total for {} is ${:.2}", item, total);
     }
+
+    let order_group: HashMap<String, i32> =
+        orders
+            .iter()
+            .map(|order| order.status())
+            .fold(HashMap::new(), |mut map, status| {
+                *map.entry(status).or_insert(0) += 1;
+                map
+            });
+    println!("{order_group:?}");
 }

@@ -32,9 +32,10 @@ impl Order<'_> {
 
     pub fn status(&self) -> String {
         match self.status {
-            OrderStatus::Received | OrderStatus::Preparing => {
-                String::from("Order received and preparing")
-            }
+            OrderStatus::ReceivedDelivery => String::from("Delivery order received"),
+            OrderStatus::ReceivedPickup => String::from("Pickup order received"),
+            OrderStatus::PreparingDelivery => String::from("Preparing for delivery"),
+            OrderStatus::PreparingPickup => String::from("Preparing for pickup"),
             OrderStatus::OutForDelivery { driver } => {
                 format!("Out for delivery with driver {}", driver)
             }
@@ -47,11 +48,19 @@ impl Order<'_> {
 
     pub fn next_stage(&mut self, next: OrderStatus) -> Result<(), OrderError> {
         match (&self.status, &next) {
-            (OrderStatus::Received, OrderStatus::OutForDelivery { .. }) => {}
+            // delivery flow
+            (OrderStatus::ReceivedDelivery, OrderStatus::PreparingDelivery) => {}
+            (OrderStatus::PreparingDelivery, OrderStatus::OutForDelivery { .. }) => {}
             (OrderStatus::OutForDelivery { .. }, OrderStatus::Delivered) => {}
+            // pickup flow
+            (OrderStatus::ReceivedPickup, OrderStatus::PreparingPickup) => {}
+            (OrderStatus::PreparingPickup, OrderStatus::ReadyForPickup) => {}
             (OrderStatus::ReadyForPickup, OrderStatus::PickupDone) => {}
-            (OrderStatus::Received, OrderStatus::Delivered) => {}
-            (OrderStatus::Received, OrderStatus::Cancelled { .. }) => {}
+            // cancellation from any active state
+            (OrderStatus::ReceivedDelivery, OrderStatus::Cancelled { .. }) => {}
+            (OrderStatus::ReceivedPickup, OrderStatus::Cancelled { .. }) => {}
+            (OrderStatus::PreparingDelivery, OrderStatus::Cancelled { .. }) => {}
+            (OrderStatus::PreparingPickup, OrderStatus::Cancelled { .. }) => {}
             (OrderStatus::OutForDelivery { .. }, OrderStatus::Cancelled { .. }) => {}
             (OrderStatus::ReadyForPickup, OrderStatus::Cancelled { .. }) => {}
             _ => {
@@ -82,8 +91,10 @@ impl Order<'_> {
 
 #[derive(Debug, Clone)]
 pub enum OrderStatus {
-    Received,
-    Preparing,
+    ReceivedDelivery,
+    ReceivedPickup,
+    PreparingDelivery,
+    PreparingPickup,
     OutForDelivery { driver: u8 },
     Delivered,
     ReadyForPickup,
