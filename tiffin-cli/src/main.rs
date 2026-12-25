@@ -1,7 +1,7 @@
 use std::{collections::HashMap, io};
 
 use tiffin_core::{
-    menu::mock::mock_menu, order::helpers::order_display, MenuItem, Order, OrderStatus,
+    MenuItem, Order, OrderStatus, menu::mock::mock_menu, order::helpers::order_display,
 };
 
 fn display_menu(items: &[MenuItem]) {
@@ -48,10 +48,29 @@ fn main() {
             }
         };
 
+        let fulfillment: u8 = loop {
+            println!("Delivery or pickup? (1 = delivery, 2 = pickup): ");
+            let mut value = String::new();
+            io::stdin()
+                .read_line(&mut value)
+                .expect("Could not read input value");
+            match value.trim().parse() {
+                Ok(n) if (1..=2).contains(&n) => break n,
+                Ok(_) => println!("⚠️ Please select between 1 to 2"),
+                Err(_) => println!("⛔ Please enter whole number"),
+            }
+        };
+
+        let status = if fulfillment == 1 {
+            OrderStatus::Received
+        } else {
+            OrderStatus::ReadyForPickup
+        };
+
         let order = Order {
             item: &menu_items[(selection - 1) as usize],
             quantity,
-            status: OrderStatus::Received,
+            status,
         };
 
         order_display(&order);
